@@ -11,7 +11,6 @@ export default function RunView() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [events, setEvents] = useState<StreamEvent[]>([]);
   const [planText, setPlanText] = useState("");
-  const [devResult, setDevResult] = useState<any>(null);
   const [report, setReport] = useState<TR | null>(null);
   const [reviewText, setReviewText] = useState("");
   const [runId, setRunId] = useState<string>("");
@@ -27,7 +26,10 @@ export default function RunView() {
         .then((r) => r.json())
         .then((d) => {
           setPlanText(d.plan || "");
-          setStatus(d.status === "passed" ? "passed" : d.status === "failed" ? "failed" : "idle");
+          setStatus(
+            d.status === "passed" ? "passed" :
+            d.status === "failed" ? "failed" : "idle"
+          );
         })
         .catch(() => {});
       return;
@@ -37,7 +39,10 @@ export default function RunView() {
     started.current = true;
 
     const raw = sessionStorage.getItem("pending-run");
-    if (!raw) { setError("No pending run"); return; }
+    if (!raw) {
+      setError("No pending run");
+      return;
+    }
     sessionStorage.removeItem("pending-run");
     const { spec, model, provider } = JSON.parse(raw);
 
@@ -46,18 +51,35 @@ export default function RunView() {
     const { close } = streamRun(spec, model, provider, (ev: StreamEvent) => {
       setEvents((prev) => [...prev, ev]);
       switch (ev.type) {
-        case "phase": setPhase(ev.name as Phase); break;
-        case "plan": setPlanText(ev.text); setRunId(ev.run_id); break;
-        case "dev_result": setDevResult(ev); break;
-        case "test_report": setReport(ev.report); break;
-        case "review": setReviewText(ev.text); break;
-        case "done":
+        case "phase":
+          setPhase(ev.name as Phase);
+          break;
+        case "plan":
+          setPlanText(ev.text);
+          setRunId(ev.run_id);
+          break;
+        case "test_report":
+          setReport(ev.report);
+          break;
+        case "review":
+          setReviewText(ev.text);
+          break;
+        case "done": {
           setStatus(ev.status);
           setRunId(ev.run_id);
           setProjectDir(ev.project_dir);
           setPhase("done");
+          if (ev.status === "failed") {
+            const dev = ev.developer_ok ? "ok" : "failed";
+            const test = ev.tester_ok ? "ok" : "failed";
+            setError(`Run failed: developer=${dev}, tester=${test}`);
+          }
           break;
-        case "error": setError(ev.message); setStatus("failed"); break;
+        }
+        case "error":
+          setError(ev.message);
+          setStatus("failed");
+          break;
       }
     });
 
@@ -120,10 +142,17 @@ export default function RunView() {
         <div className="flex-1 overflow-hidden">
           <LogStream events={events} />
         </div>
+        {error && (
+          <div className="border-t border-red-500/30 bg-red-500/10 px-6 py-3 text-xs text-red-300">
+            {error}
+          </div>
+        )}
         {reviewText && (
           <div className="border-t border-ink-700 max-h-72 overflow-y-auto scrollbar-thin p-6 bg-ink-800/30">
             <div className="text-xs uppercase tracking-wider text-slate-500 mb-2">Reviewer</div>
-            <pre className="text-xs text-slate-300 whitespace-pre-wrap font-mono">{reviewText}</pre>
+            <pre className="text-xs text-slate-300 whitespace-pre-wrap font-mono">
+              {reviewText}
+            </pre>
           </div>
         )}
       </main>
@@ -172,7 +201,12 @@ function PhaseIndicator({ current }: { current: Phase }) {
             >
               {done ? "✓" : i + 1}
             </div>
-            <span className={`text-sm ${active ? "text-white font-medium" : done ? "text-slate-300" : "text-slate-500"}`}>
+            <span
+              className={`text-sm ${
+                active ? "text-white font-medium" :
+                done ? "text-slate-300" : "text-slate-500"
+              }`}
+            >
               {p.label}
             </span>
           </div>

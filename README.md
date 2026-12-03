@@ -282,6 +282,20 @@ candidate only after the current loop is boring and reliable.
 
 ---
 
+## A note on the sandbox
+
+The Toolbox restricts *where* files can be written and *which binaries* can be
+invoked. It does **not** restrict *what those binaries do*. `python`, `node`, and
+`npm` can execute arbitrary code via their arguments — the allowlist is a
+guardrail against accidental damage from a well-behaved agent, not isolation
+against a hostile one.
+
+If you ever intend to run specs you did not write yourself, run the whole
+backend inside a container or VM. This is the v3.0 isolation story; v2.2 is
+single-user, local, and trusts the person at the keyboard.
+
+---
+
 Troubleshooting
 
 "Failed to load models" in the picker.

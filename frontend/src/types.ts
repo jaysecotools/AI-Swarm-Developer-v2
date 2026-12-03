@@ -18,7 +18,14 @@ export interface RunSummary {
   model: string;
 }
 
-export type Phase = "idle" | "plan" | "scaffold" | "develop" | "test" | "review" | "done";
+export type Phase =
+  | "idle"
+  | "plan"
+  | "scaffold"
+  | "develop"
+  | "test"
+  | "review"
+  | "done";
 
 export interface ToolEvent {
   type: "tool_call";
@@ -43,9 +50,22 @@ export type StreamEvent =
   | { type: "plan"; text: string; run_id: string }
   | { type: "scaffold_done"; path: string }
   | ToolEvent
-  | { type: "dev_result"; ok: boolean; steps: number; reason?: string }
+  | {
+      type: "dev_result";
+      ok: boolean;
+      steps: number;
+      reason?: string;
+      build_ok?: boolean;
+    }
   | { type: "test_report"; report: TestReport }
   | { type: "review"; text: string }
-  | { type: "done"; status: "passed" | "failed"; run_id: string; project_dir: string }
+  | {
+      type: "done";
+      status: "passed" | "failed";
+      run_id: string;
+      project_dir: string;
+      developer_ok?: boolean;
+      tester_ok?: boolean;
+    }
   | { type: "error"; message: string }
   | { type: "stream_end" };

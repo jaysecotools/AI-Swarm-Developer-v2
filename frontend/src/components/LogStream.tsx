@@ -11,11 +11,16 @@ export default function LogStream({ events }: { events: StreamEvent[] }) {
   }, [events.length]);
 
   return (
-    <div ref={scrollRef} className="h-full overflow-y-auto scrollbar-thin p-6 space-y-2 font-mono text-xs">
+    <div
+      ref={scrollRef}
+      className="h-full overflow-y-auto scrollbar-thin p-6 space-y-2 font-mono text-xs"
+    >
       {events.length === 0 && (
         <div className="text-slate-500">Waiting for pipeline…</div>
       )}
-      {events.map((ev, i) => <EventRow key={i} ev={ev} />)}
+      {events.map((ev, i) => (
+        <EventRow key={i} ev={ev} />
+      ))}
     </div>
   );
 }
@@ -33,9 +38,17 @@ function EventRow({ ev }: { ev: StreamEvent }) {
         </div>
       );
     case "plan":
-      return <Line icon="◇" color="text-blue-400">plan produced ({ev.text.length} chars)</Line>;
+      return (
+        <Line icon="◇" color="text-blue-400">
+          plan produced ({ev.text.length} chars)
+        </Line>
+      );
     case "scaffold_done":
-      return <Line icon="◇" color="text-blue-400">scaffold → {ev.path}</Line>;
+      return (
+        <Line icon="◇" color="text-blue-400">
+          scaffold → {ev.path}
+        </Line>
+      );
     case "tool_call": {
       const ok = ev.result.ok;
       const detail = ev.result.ok ? ev.result.output : ev.result.error;
@@ -56,22 +69,46 @@ function EventRow({ ev }: { ev: StreamEvent }) {
     }
     case "dev_result":
       return (
-        <Line icon={ev.ok ? "✓" : "✗"} color={ev.ok ? "text-emerald-400" : "text-red-400"}>
-          develop {ev.ok ? `complete in ${ev.steps} steps` : `failed: ${ev.reason || ""}`}
+        <Line
+          icon={ev.ok ? "✓" : "✗"}
+          color={ev.ok ? "text-emerald-400" : "text-red-400"}
+        >
+          develop{" "}
+          {ev.ok
+            ? `complete in ${ev.steps} steps (build ok)`
+            : `failed: ${ev.reason || "unknown"}`}
         </Line>
       );
     case "test_report":
       return (
-        <Line icon={ev.report.passed ? "✓" : "✗"} color={ev.report.passed ? "text-emerald-400" : "text-red-400"}>
+        <Line
+          icon={ev.report.passed ? "✓" : "✗"}
+          color={ev.report.passed ? "text-emerald-400" : "text-red-400"}
+        >
           tests {ev.report.passed ? "passed" : "failed"} ({ev.report.checks.length} checks)
         </Line>
       );
     case "review":
-      return <Line icon="◇" color="text-blue-400">review complete</Line>;
+      return (
+        <Line icon="◇" color="text-blue-400">
+          review complete
+        </Line>
+      );
     case "done":
-      return <Line icon="✓" color="text-emerald-400">run {ev.status}</Line>;
+      return (
+        <Line
+          icon={ev.status === "passed" ? "✓" : "✗"}
+          color={ev.status === "passed" ? "text-emerald-400" : "text-red-400"}
+        >
+          run {ev.status}
+        </Line>
+      );
     case "error":
-      return <Line icon="✗" color="text-red-400">{ev.message}</Line>;
+      return (
+        <Line icon="✗" color="text-red-400">
+          {ev.message}
+        </Line>
+      );
     case "stream_end":
       return null;
     default:
@@ -79,7 +116,15 @@ function EventRow({ ev }: { ev: StreamEvent }) {
   }
 }
 
-function Line({ icon, color, children }: { icon: string; color: string; children: React.ReactNode }) {
+function Line({
+  icon,
+  color,
+  children,
+}: {
+  icon: string;
+  color: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="flex gap-2 items-start">
       <span className={`${color} flex-shrink-0`}>{icon}</span>
