@@ -1,0 +1,36 @@
+ai-swarm/
+├── backend/
+│   ├── app.py                 # FastAPI server (SSE + REST)
+│   ├── llm.py                 # Ollama + OpenAI wrapper, model list
+│   ├── tools.py               # sandbox + tool interface (unchanged core)
+│   ├── orchestrator.py        # planner
+│   ├── developer.py           # code-writing loop
+│   ├── tester.py              # verification
+│   ├── reviewer.py            # independent reviewer (4th agent)
+│   ├── swarm_runner.py        # orchestrates the whole pipeline
+│   ├── store.py               # JSON-file run store
+│   └── requirements.txt
+├── frontend/
+│   ├── index.html
+│   ├── package.json
+│   ├── vite.config.ts
+│   ├── tailwind.config.js
+│   ├── postcss.config.js
+│   ├── tsconfig.json
+│   └── src/
+│       ├── main.tsx
+│       ├── index.css
+│       ├── App.tsx
+│       ├── api.ts
+│       ├── types.ts
+│       └── components/
+│           ├── Header.tsx
+│           ├── ModelPicker.tsx
+│           ├── SpecEditor.tsx
+│           ├── PlanReview.tsx
+│           ├── RunView.tsx
+│           ├── LogStream.tsx
+│           ├── TestReport.tsx
+│           └── RunList.tsx
+├── web_app_generator.py       # YOUR existing file — copied in
+└── workspaces/                # created at runtime
