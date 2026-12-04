@@ -1,0 +1,81 @@
+How to run it
+
+1. Place files
+
+```
+ai-swarm/
+├── backend/
+├── frontend/
+├── web_app_generator.py    ← copy your existing file here
+```
+
+2. Install backend deps
+
+```bash
+cd ai-swarm/backend
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+3. Install frontend deps + build
+
+```bash
+cd ../frontend
+npm install
+npm run build        # produces frontend/dist, served by FastAPI
+```
+
+4. Make sure Ollama is running
+
+```bash
+ollama serve          # if not already
+ollama list           # confirm your 10 models are visible
+```
+
+5. Start the server
+
+```bash
+cd ../backend
+uvicorn app:app --reload --port 8000
+```
+
+6. Open http://localhost:8000
+
+For UI dev with hot reload:
+
+```bash
+cd frontend && npm run dev    # in another terminal, opens localhost:5173
+```
+
+---
+
+What the UI actually does
+
+· Model picker auto-lists every model Ollama has pulled, with a ★ next to coder-friendly names and the size in GB. Provider toggle (Ollama / OpenAI) appears only when OPENAI_API_KEY is set.
+· "Generate plan preview" calls /api/plan, shows the plan, and waits for you. This is the approval gate — nothing runs until you click Approve & run pipeline.
+· Run view streams every tool call the Developer makes as it happens. You see write_file src/App.tsx, run_command npm run build, and the actual stdout. Phase indicator on the left.
+· Test report — ✓/✗ per check. Reviewer output appears at the bottom once the independent review completes.
+· Runs list persists everything (JSON in backend/runs/). Click any run to reopen its saved plan/test report.
+· Project directory is shown when done; the generated app is inside workspaces/<slug>/.
+
+---
+
+Design decisions worth defending when catgut reviews
+
+1. Toolbox is the only chokepoint. Every agent capability flows through Toolbox.call(). Adding a fifth agent grants it no new power. This is the whole safety story.
+2. The approval gate is structural, not advisory. The frontend literally cannot start a run without hitting /api/plan first and rendering the preview. The backend also refuses runs with empty specs, but the UI is the primary enforcement.
+3. workspaces/ and runs/ are the durable state. Kill the server, restart it — everything is on disk.
+4. Ollama is the default and the reason this is usable. You have 10 models — the picker lists them all. No API key needed. OpenAI is one env var away if you want it for the reviewer.
+5. The Reviewer is advisory, not blocking. It doesn't get tools. It reads the developer log + test report and produces markdown. This is deliberate: an autonomous reviewer with tools is a second Developer with no accountability. When the loop is boring, upgrade it to blocking. Not yet.
+
+---
+
+What catgut should look hardest at (honest list)
+
+· SSE + threading bridge in swarm_runner.py. The _bridge queue pattern is correct but the while True / wait_for loop can busy-wait a little under load. If catgut wants tighter, use asyncio.Queue + loop.run_in_executor with an explicit on_progress coroutine.
+· previewPlan + handleStart flow in SpecEditor.tsx uses sessionStorage to hand off to RunView. It works, but it's a smell — RunView should really take a pendingRun object via router state.
+· The id !== "new" branch in RunView loads saved runs but doesn't reconstruct the event stream (that's lost). Fine for v2.1; a runs/{id}.events.ndjson file would fix it if you want full replay.
+· swarm_runner doesn't stream tokens. Only tool calls. Token streaming is a v2.2 addition; the model completes each step fully before tools fire, which is actually what the design wants.
+· node_modules not excluded from workspaces/ size. Add a .gitignore-style skip or move to ~/.ai-swarm/workspaces/ if disk pressure bites.
