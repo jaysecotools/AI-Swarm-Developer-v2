@@ -23,7 +23,7 @@ from typing import Any, Callable
 
 ALLOWED_COMMANDS = {"npm", "npx", "node", "python", "python3", "ls", "cat", "pwd", "git"}
 FORBIDDEN_SUBSTRINGS = ["rm -rf /", "sudo", "curl | sh", "wget | sh", "> /dev/", "chmod 777"]
-MAX_COMMAND_SECONDS = 300
+MAX_COMMAND_SECONDS = 600
 MAX_FILE_BYTES = 512_000
 
 
