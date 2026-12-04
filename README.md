@@ -1,12 +1,40 @@
+# AI Swarm Developer
 
-# AI Swarm Developer v2.2
+> A local-first AI development team that turns a plain-language spec into a
+> working React + TypeScript app. Four agents, one human approval gate, runs on
+> Ollama. No cloud required.
 
-A small, local-first AI development team that turns a plain-language spec into a
-working React + TypeScript app. Four agents, one human approval gate, no cloud
-required.
+[![Status](https://img.shields.io/badge/status-v2.2--dev-blue)]()
+[![Local-first](https://img.shields.io/badge/local--first-Ollama-4B8BBE)]()
+[![License](https://img.shields.io/badge/license-personal%20use-lightgrey)]()
 
-> Describe what you want → approve the plan → watch it get built, tested, and
-> reviewed.
+**AI Swarm Developer** is not another "agents talking to each other" demo. It's
+a controlled pipeline where four specialized agents produce **real artifacts** —
+files on disk, a passing build, a test report, an independent review — and you
+approve the plan before anything runs.
+
+The bet behind the project: if a small team of agents can reliably turn a spec
+into a buildable app, with verifiable outputs at every step, everything else
+(parallel agents, worktrees, deployment) is additive decoration on a working
+spine. So v2.2 ships deliberately **without** those things, and focuses on
+making the loop boring and trustworthy instead.
+
+### At a glance
+
+| | |
+|---|---|
+| **Agents** | Orchestrator · Developer · Tester · Reviewer |
+| **Human gate** | You approve the plan before any code is written |
+| **Default model** | Ollama (local). OpenAI supported via one env var. |
+| **Output** | A runnable React + TS app in `workspaces/`, plus `plan.md`, `developer-log.json`, `test-report.json`, `review.md` |
+| **Not included** | Parallel agents, worktrees, deployment, container isolation — all deferred by design |
+
+### The one thing to understand
+
+Every agent action flows through a single `Toolbox` in `backend/tools.py`. Paths
+are constrained to the workspace, binaries are allowlisted, and each tool call
+is streamed to the UI as it happens. **Adding a fifth agent does not grant it new
+power** — it gets the same `Toolbox`. That chokepoint is the whole safety story.
 
 ---
 
@@ -17,11 +45,17 @@ A pipeline of four cooperating agents sharing a sandboxed tool interface:
 1. **Orchestrator** — reads your spec, produces a Markdown plan. Stops here.
 2. **You** — review the plan. Nothing runs until you approve it.
 3. **Developer** — reads the project tree, edits files, runs `npm run build`,
-   iterates until it passes or its step budget runs out.
-4. **Tester** — runs the build, checks `dist/`, checks the JS bundle is present,
-   checks the routes named in the plan exist in the source.
-5. **Reviewer** — an independent second opinion. Reads the developer log and
-   test report and produces a short Markdown verdict. Advisory, not blocking.
+   and **must have a passing build** before it can declare itself done.
+   Iterates until that's true or its step budget runs out.
+4. **Tester** — re-runs the build, checks `dist/`, checks the JS bundle is
+   present, checks the routes named in the plan exist in the source. The
+   Tester is the last word — it does not trust the Developer's claim.
+5. **Reviewer** — an independent second opinion. Reads the **actual source
+   files** (`src/`, `public/`), the developer log, and the test report, and
+   produces a short Markdown verdict citing file paths. Advisory, not blocking.
+
+A run is `passed` only if **both** the Developer and the Tester succeed. If
+either fails, the run is `failed`, and the UI shows which side failed and why.
 
 The default model provider is **Ollama**, running locally. If you have ten
 models pulled, the UI shows all ten and lets you pick. OpenAI is a drop-in
@@ -43,13 +77,13 @@ text is not a result. This project is built around **artifacts** instead:
 |-----------|---------------|-------------------------|------------------------|
 | Plan      | your spec     | `plan.md`               | you, before anything runs |
 | Scaffold  | approved plan | working React app       | `npm run build` exits 0 |
-| Develop   | plan + tree   | file writes, build pass | build log              |
+| Develop   | plan + tree   | file writes, build pass | build log (mandatory)   |
 | Test      | app dir       | `test-report.json`      | structured checks      |
-| Review    | log + report  | `review.md`             | independent model      |
+| Review    | source + log  | `review.md`             | independent model      |
 
 The design bet: if the loop above reliably produces a buildable app from a spec,
 everything else (worktrees, parallel agents, release automation) is additive
-decoration on a working spine. So v2.1 deliberately ships **without** those
+decoration on a working spine. So v2.2 deliberately ships **without** those
 things.
 
 ---
@@ -76,9 +110,65 @@ ollama pull qwen2.5-coder:7b
 
 ---
 
-Installation
+Quick start
 
-1. Place the files
+From the project root:
+
+```bash
+python start.py
+```
+
+That's it. The launcher checks your environment, installs dependencies if
+missing, builds the frontend if needed, raises the command timeout to 600s, and
+opens your browser at http://127.0.0.1:8000.
+
+If a check fails, it tells you exactly what's wrong and what to run. It will
+not install Node or Ollama for you — those need system installers — but it
+will stop early with a clear message rather than letting you get three minutes
+into a build before discovering a missing binary.
+
+What the launcher does
+
+Step Auto-fixes if possible
+Checks Python 3.10+ —
+Checks Node 18+ and npm on PATH —
+Checks Ollama is reachable, lists your models — (warns but continues; UI still works)
+Verifies web_app_generator.py is at project root — (fails clearly if missing)
+Creates backend/.venv and installs requirements ✓
+Runs npm install in frontend/ ✓
+Builds frontend/dist if missing or stale ✓
+Raises MAX_COMMAND_SECONDS in backend/tools.py to 600 ✓
+Starts uvicorn, opens browser ✓
+
+Convenience wrappers
+
+Windows — save as start.bat next to start.py, then double-click:
+
+```bat
+@echo off
+python "%~dp0start.py"
+pause
+```
+
+macOS / Linux — save as start.sh, then chmod +x start.sh once:
+
+```bash
+#!/usr/bin/env bash
+cd "$(dirname "$0")"
+python3 start.py
+```
+
+Run with ./start.sh.
+
+If you'd rather do it manually
+
+The long-form steps are below under Manual installation.
+The launcher and the manual path produce the same result; use whichever you
+prefer.
+
+---
+
+Project layout
 
 ```
 ai-swarm/
@@ -115,14 +205,21 @@ ai-swarm/
 │           ├── LogStream.tsx
 │           ├── TestReport.tsx
 │           └── RunList.tsx
-├── web_app_generator.py     ← your existing scaffolder, copied here
-└── workspaces/              ← created at runtime
+├── web_app_generator.py      ← your existing scaffolder, copied here
+├── start.py                  ← launcher
+├── start.bat                 ← Windows double-click wrapper (optional)
+├── start.sh                  ← macOS/Linux wrapper (optional)
+└── workspaces/               ← created at runtime
 ```
 
 web_app_generator.py is your original scaffolder. The swarm calls it as the
 "scaffold" step of every run. It must be at the project root.
 
-2. Backend dependencies
+---
+
+Manual installation
+
+1. Backend dependencies
 
 ```bash
 cd backend
@@ -136,7 +233,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-3. Frontend dependencies and build
+2. Frontend dependencies and build
 
 ```bash
 cd ../frontend
@@ -150,6 +247,10 @@ need to rebuild after frontend changes.
 ---
 
 Running it
+
+Using the launcher? Skip this section. python start.py starts the
+backend and opens the browser for you. You only need the steps below if
+you're doing it manually or debugging.
 
 Two terminals:
 
@@ -190,7 +291,8 @@ Using it
    run_command npm run build, and the actual output of each.
 6. Watch the phases complete. Plan → Scaffold → Develop → Test → Review.
    The test report shows ✓/✗ per check. The reviewer's verdict appears at the
-   bottom when it finishes.
+   bottom when it finishes. If the run fails, a red band under the stream
+   shows whether the Developer or the Tester (or both) failed, and why.
 7. The finished app is in workspaces/<slug>/. To run it:
    ```bash
    cd workspaces/<slug>
@@ -233,11 +335,11 @@ spec.md ───►│ Orchestrator │──► plan.md
                    │
                    ▼
             ┌──────────────┐
-            │  Developer   │──► tool calls ──┐
+            │  Developer   │──► tool calls ──┐   (must pass build)
             └──────────────┘                 │
                    │                         ▼
                    │                  ┌────────────┐
-                   │                  │  Toolbox   │ ← sandbox
+                   │                  │  Toolbox   │ ← controlled workspace
                    │                  └────────────┘
                    ▼
             ┌──────────────┐
@@ -246,16 +348,18 @@ spec.md ───►│ Orchestrator │──► plan.md
                    │
                    ▼
             ┌──────────────┐
-            │   Reviewer   │──► review.md
+            │   Reviewer   │──► review.md (reads source)
             └──────────────┘
 ```
 
 The Toolbox is the whole safety story. Every file write and every command
 an agent runs goes through backend/tools.py::Toolbox.call(). Paths are
-resolved inside the workspace and rejected if they escape it. Commands are
-whitelisted to npm, npx, node, python, python3, ls, cat, pwd, git. Forbidden
-substrings (sudo, rm -rf /, curl | sh, …) are rejected outright. A single
-timeout (MAX_COMMAND_SECONDS, default 300) caps every command.
+resolved inside the workspace, symlinks are rejected, and the resolved path
+must be a child of the workspace root (via Path.relative_to, not a string
+prefix check). Commands are whitelisted to npm, npx, node, python, python3,
+ls, cat, pwd, git. Forbidden substrings (sudo, rm -rf /, curl | sh, …)
+are rejected outright. A single timeout (MAX_COMMAND_SECONDS, default 300,
+raised to 600 by the launcher) caps every command.
 
 Adding a fifth agent does not grant it new power — it gets the same Toolbox.
 That is deliberate.
@@ -269,24 +373,29 @@ candidate only after the current loop is boring and reliable.
 
 · No parallel agents. One workspace, one Developer, sequential. Git
   worktrees and true multi-agent coordination are a later stage.
-· No autonomous reviewer. The Reviewer reads logs and reports. It has no
-  tools. An autonomous reviewer with tools is a second Developer with no
-  accountability.
+· No autonomous reviewer with tools. The Reviewer reads logs and source.
+  It cannot write or run anything. An autonomous reviewer with tools is a
+  second Developer with no accountability.
 · No token streaming. Each agent step completes fully before tools fire.
   This is what the design wants.
 · No release or deployment agent. npm run build in the workspace is the
   release.
+· No browser-based testing. The Tester is a smoke test: build succeeds,
+  dist/ exists, HTML references a JS bundle, routes appear in source. It
+  does not open a browser. Playwright is a v2.3 addition.
+· No container isolation. The Toolbox is a controlled workspace, not a
+  security sandbox (see below).
 · No server-side conversation state. Everything persists on disk
   (backend/runs/*.json), so killing the server is safe.
 · No database. JSON files, one directory per run.
 
 ---
 
-## A note on the sandbox
+A note on the sandbox
 
-The Toolbox restricts *where* files can be written and *which binaries* can be
-invoked. It does **not** restrict *what those binaries do*. `python`, `node`, and
-`npm` can execute arbitrary code via their arguments — the allowlist is a
+The Toolbox restricts where files can be written and which binaries can be
+invoked. It does not restrict what those binaries do. python, node, and
+npm can execute arbitrary code via their arguments — the allowlist is a
 guardrail against accidental damage from a well-behaved agent, not isolation
 against a hostile one.
 
@@ -297,6 +406,13 @@ single-user, local, and trusts the person at the keyboard.
 ---
 
 Troubleshooting
+
+python start.py fails on the first check.
+The launcher stops at the first missing prerequisite and prints exactly what's
+wrong. Common causes: Python is older than 3.10 (python --version), Node is
+missing or too old (node --version), or npm isn't on PATH even though node
+is. Fix the named issue and re-run — the launcher is safe to run repeatedly;
+it re-checks everything each time.
 
 "Failed to load models" in the picker.
 Ollama isn't reachable at OLLAMA_URL. Start it with ollama serve, or set
@@ -316,9 +432,21 @@ Raise max_steps in the develop() call in swarm_runner.py, or pick a
 stronger coder model. Qwen 2.5 Coder 7B is a good baseline; 14B or 32B if your
 PC can run them.
 
+Developer refuses to emit done.
+This is working as intended. The Developer cannot finish until npm run build
+has succeeded since its last file write. If it loops without ever building,
+the model may be struggling — try a stronger coder model, or check the tool
+call stream in the UI for the specific build error it's not fixing.
+
 npm run build times out on the first run.
 First-time node_modules install inside a new workspace can exceed the default
-300-second command timeout. Raise MAX_COMMAND_SECONDS in tools.py.
+command timeout. The launcher raises MAX_COMMAND_SECONDS to 600 automatically.
+If you're running manually, raise it in tools.py.
+
+The launcher rebuilt the frontend but the browser shows an old version.
+Hard-refresh (Ctrl+F5 / Cmd+Shift+R). Vite's dist/ output is fingerprinted,
+but the HTML is not, and the browser caches it aggressively. If that doesn't
+help, rm -rf frontend/dist && python start.py.
 
 The approval gate didn't fire.
 It always fires. SpecEditor calls /api/plan (preview only) before it can
@@ -331,9 +459,9 @@ Extending it
 
 Places that are designed to grow:
 
-· A fifth agent. Subclass or copy reviewer.py. Give it Toolbox and a
-  prompt. It automatically gets the same sandbox and audit trail. To give it
-  new powers, you must add them to Toolbox, which is a feature, not a bug.
+· A fifth agent. Subclass or copy reviewer.py. Give it a prompt and
+  (optionally) a Toolbox. It automatically gets the same audit trail. To give
+  it new powers, you must add them to Toolbox, which is a feature, not a bug.
 · A new tool. Add a method to Toolbox and register it in
   Toolbox.call()'s handler dict. Then mention it in TOOL_SCHEMA in the same
   file so the Developer can see it.
@@ -342,6 +470,25 @@ Places that are designed to grow:
   doesn't care.
 · A different stack. Change the Orchestrator's Stack guidance in
   orchestrator.py. The Developer will follow whatever plan you approve.
+· Per-agent model selection. Thread a models: dict[str, str] through the
+  pipeline; each agent call already takes a model argument.
+
+---
+
+Roadmap
+
+The current version is a foundation. The next stages, in order:
+
+Version Focus
+v2.2 Foundation fixes — symlink-safe paths, mandatory build gate, Developer+Tester status pair, Reviewer reads source. (this version)
+v2.3 Modernise the scaffolder (Tailwind 4); add Playwright browser testing
+v2.4 Project Evolution Mode — point the swarm at an existing project and a change request; preserve what works, implement the change, prove it
+v2.5+ Parallel agents (git worktrees), per-agent model selection, release/deploy agent
+
+The milestone that matters is v2.4: can the swarm take one of your existing,
+reasonably substantial apps, implement a feature you've requested, preserve
+everything that already works, and demonstrate the result is correct? If it
+can do that reliably, the project has earned its reason to exist.
 
 ---
 
@@ -349,3 +496,5 @@ License
 
 Educational and personal use. No warranty. Run it on projects you can afford to
 regenerate.
+
+```
