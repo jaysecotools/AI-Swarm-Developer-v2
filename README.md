@@ -264,7 +264,7 @@ That is deliberate.
 
 What this version does not have
 
-These are intentional omissions, not oversights. Each one is a good v2.2+
+These are intentional omissions, not oversights. Each one is a good v2.3+
 candidate only after the current loop is boring and reliable.
 
 · No parallel agents. One workspace, one Developer, sequential. Git
