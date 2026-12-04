@@ -1,5 +1,5 @@
 
-# AI Swarm Developer v2.1
+# AI Swarm Developer v2.2
 
 A small, local-first AI development team that turns a plain-language spec into a
 working React + TypeScript app. Four agents, one human approval gate, no cloud
