@@ -52,12 +52,18 @@ function EventRow({ ev }: { ev: StreamEvent }) {
     case "tool_call": {
       const ok = ev.result.ok;
       const detail = ev.result.ok ? ev.result.output : ev.result.error;
+
+      // Tool args are Record<string, unknown>. Extract them as strings
+      // *before* they reach JSX, so TypeScript never has to render unknown.
+      const pathArg = asString(ev.args.path);
+      const cmdArg = asString(ev.args.cmd);
+
       return (
         <div className="space-y-0.5">
           <Line icon={ok ? "●" : "✗"} color={ok ? "text-emerald-400" : "text-red-400"}>
             {ev.tool}
-            {ev.args.path && <span className="text-slate-500"> {String(ev.args.path)}</span>}
-            {ev.args.cmd && <span className="text-slate-500"> `{String(ev.args.cmd)}`</span>}
+            {pathArg && <span className="text-slate-500"> {pathArg}</span>}
+            {cmdArg && <span className="text-slate-500"> `{cmdArg}`</span>}
           </Line>
           {detail && (
             <pre className="ml-4 text-[10px] text-slate-500 whitespace-pre-wrap break-all max-h-32 overflow-hidden">
@@ -113,6 +119,22 @@ function EventRow({ ev }: { ev: StreamEvent }) {
       return null;
     default:
       return null;
+  }
+}
+
+/**
+ * Convert an unknown tool-arg value to a display string, or "" if absent.
+ * Keeps `unknown` out of the JSX tree entirely — this is what the compiler
+ * was complaining about.
+ */
+function asString(v: unknown): string {
+  if (v === null || v === undefined) return "";
+  if (typeof v === "string") return v;
+  if (typeof v === "number" || typeof v === "boolean") return String(v);
+  try {
+    return JSON.stringify(v);
+  } catch {
+    return String(v);
   }
 }
 
